@@ -28,6 +28,22 @@ than the *test framework*.
 
 ---
 
+## Why test the API against the database
+
+In a data-backed service the expensive bugs sit between the API and the database: a field
+mapped to the wrong column, a value truncated or re-encoded, a duplicate row. This project
+uses the database as an independent oracle: every field of the API response is compared
+with a direct SQL query, instead of with values hard-coded in the test, so a serialisation
+bug in the route cannot pass unnoticed. Checks at the API level are also faster and more
+stable than reaching the same data through a UI.
+
+The Pagila `customer` columns are unbounded `text`, so the database itself does not enforce
+the field limits; the API has to. All four known defects below are missing checks in the
+API layer, and two of them (name and email length) follow directly from the unbounded
+columns.
+
+---
+
 ## The API
 
 | Method | Path | Response |
@@ -170,6 +186,35 @@ every push and pull request to `main`. Each job stands up a PostgreSQL 15 servic
 container, loads the Pagila schema and data, seeds the test customer, starts the API, and
 then runs its own suite. The PyTest job also uploads a JUnit XML report as a build
 artifact.
+
+---
+
+## Exit criteria
+
+The suite is considered complete when:
+
+1. Both CI jobs (TypeScript / Playwright and Python / PyTest) are green on `main`.
+2. There are no unexpected failures. The only expected failures are the strict `xfail`
+   tests for the four documented defects (seven test cases, because the name-length test
+   is parametrized over two fields and two values). With `strict=True`, a defect that is
+   fixed while its marker is still in place also fails the build.
+3. Every known defect is listed in the table above and pinned by a test.
+4. Every rule in [The API](#the-api) table is covered by at least one test, and any rule
+   that is not covered is listed below.
+5. Responses for a sample of customers (`customer_id` 1, 2, 3, 100 and 599) match the
+   JSON Schema, and the API matches the database field by field for the reference customer
+   and for customers created through `POST`.
+6. The database integrity checks pass: column types match the JSON contract, the foreign
+   keys exist, and there are no orphaned customers and no duplicate emails.
+7. Every row a test inserts is removed in teardown, so the suite can be rerun against the
+   same database.
+8. The PyTest job publishes its JUnit XML report as a build artifact.
+
+Accepted gaps, recorded rather than ignored:
+
+- The `500` / `"db": "unreachable"` path of `GET /health/db` is not covered by a test.
+- `scripts/seed.ts` is currently a no-op (see [Notes](#notes)).
+- The Playwright suite is a single reconciliation check; most coverage is in PyTest.
 
 ---
 
