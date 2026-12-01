@@ -50,7 +50,7 @@ columns.
 | --- | --- | --- |
 | `GET` | `/health` | `{ "status": "ok" }` |
 | `GET` | `/health/db` | `{ "status": "ok", "db": "connected" }`, or `500` with `"db": "unreachable"` |
-| `GET` | `/api/customer/:id` | `{ customer_id, first_name, last_name, email }`, or `404` `{ "error": "Customer not found" }` |
+| `GET` | `/api/customer/:id` | `{ customer_id, first_name, last_name, email }`, or `404` `{ "error": "Customer not found" }` for an id that does not exist. A non-numeric id such as `abc` should get `400` `{ "error": ... }`; today it gets `500` (see [Known defects](#known-defects-documented-by-tests)). |
 | `POST` | `/api/customer` | `201` with the same four fields. Requires `first_name`, `last_name`, `store_id`, `address_id`; `email` is optional. `400` with `{ "error": ... }` on a missing field, a non-integer id, or an unknown `store_id`/`address_id`. |
 
 ```
